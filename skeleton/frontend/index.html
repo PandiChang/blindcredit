@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BlindCredit — blind underwriting demo (mock)</title>
+<style>body{font-family:system-ui;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+label{display:block;margin:.6rem 0}input{width:100%;padding:.5rem;box-sizing:border-box}
+button{padding:.6rem 1.2rem;margin:.5rem .5rem .5rem 0;cursor:pointer}
+.card{border:1px solid #ccc;border-radius:8px;padding:1rem;margin:1rem 0}
+.warn{background:#fff7e0}.mono{font-family:monospace;word-break:break-all}</style></head>
+<body><h1>BlindCredit</h1>
+<p>Blind underwriting: the borrower encrypts income/debt/collateral, the lender
+encrypts its thresholds, the contract computes <b>approve/reject + credit tier</b>
+on ciphertext. Neither side ever sees the other's numbers.</p>
+<div class="card warn"><b>Demo status:</b> this page runs the local mock decision
+logic (same formulas as the contract skeleton). It is <b>not FHE</b> and nothing
+leaves your browser. The BSC testnet build wires in the Zama Protocol SDK after
+the 2026-12-22 workshop confirms config/relayer details. Inputs are
+self-reported in this demo and labelled as such.</div>
+<div class="card"><h2>Borrower (self-reported)</h2>
+<label>Monthly income (USD) <input id="income" type="number" min="0" value="4000"></label>
+<label>Existing monthly debt (USD) <input id="debt" type="number" min="0" value="600"></label>
+<label>Collateral (USD) <input id="collateral" type="number" min="0" value="8000"></label>
+<label>Requested amount (USD) <input id="requested" type="number" min="0" value="6000"></label>
+<button id="apply">Encrypt &amp; apply (mock)</button>
+<button id="judge">Judge mode: fill example</button>
+<p>One application per address per policy (probe defence). Policy is frozen.</p></div>
+<div class="card"><h2>What the chain sees</h2><p class="mono" id="public">—</p>
+<h2>Result (borrower + lender only)</h2><p id="result">—</p>
+<button id="third">Third party tries to decrypt</button><p id="thirdOut"></p></div>
+<script type="module">
+import { BlindCreditMock } from '../mock/blindcredit-mock.js';
+const bc = new BlindCreditMock();
+const policyId = bc.createPolicy('lender-demo', { minIncomeCents: 250000, maxDtiBps: 3600, minCoverageBps: 12000 });
+const $ = id => document.getElementById(id);
+const cents = id => Math.round(Number($(id).value) * 100);
+let appId = null, n = 0;
+$('judge').onclick = () => { $('income').value=4000; $('debt').value=600; $('collateral').value=8000; $('requested').value=6000; };
+$('apply').onclick = () => {
+  const r = bc.apply({ applicant: 'borrower-' + (++n), policyId, inputs: {
+    incomeCents: cents('income'), debtCents: cents('debt'),
+    collateralCents: cents('collateral'), requestedCents: cents('requested') } });
+  if (!r.ok) { $('result').textContent = 'Rejected by input validation: ' + r.reason; return; }
+  appId = r.id;
+  $('public').textContent = JSON.stringify(bc.publicView(appId)) + '  (ciphertext handles on-chain; no plaintext fields)';
+  const rev = bc.reveal(appId, 'borrower-' + n);
+  $('result').textContent = rev.tier === 0 ? 'Not approved (tier 0). No reason codes are revealed.'
+    : 'Approved — credit tier ' + rev.tier + ' of 3 (exact limit stays encrypted).';
+  ['income','debt','collateral','requested'].forEach(id => $(id).value = ''); // clear plaintext state
+};
+$('third').onclick = () => {
+  if (appId === null) { $('thirdOut').textContent = 'Apply first.'; return; }
+  const r = bc.reveal(appId, 'unrelated-third-party');
+  $('thirdOut').textContent = r.ok ? 'ERROR: third party decrypted!' : 'ACL denied — third party cannot decrypt. ✔';
+};
+</script></body></html>
