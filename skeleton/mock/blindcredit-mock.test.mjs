@@ -29,4 +29,13 @@ assert.equal(m.apply({ applicant: 'lender1', policyId: pid, inputs: base }).reas
 // Frozen: tightening means a NEW policy; the old application is untouched.
 const pid2 = m.createPolicy('lender1', { minIncomeCents: 99999999, maxDtiBps: 1, minCoverageBps: 50000 });
 assert.notEqual(pid2, pid); assert.ok(m.reveal(r.id, 'lender1').tier > 0);
+// D3 regressions: null inputs, address casing, invalid policy storage.
+assert.equal(evaluate(null, null).ok, false);
+assert.equal(m.createPolicy('lender1', null), -1);
+const A='0x'+'aA'.repeat(20), B='0x'+'bB'.repeat(20);
+const pidA=m.createPolicy(A,{minIncomeCents:1,maxDtiBps:10000,minCoverageBps:0});
+assert.equal(m.apply({applicant:A.toLowerCase(),policyId:pidA,inputs:base}).reason,'self-dealing');
+const rB=m.apply({applicant:B,policyId:pidA,inputs:base}); assert.ok(rB.ok);
+assert.equal(m.apply({applicant:B.toLowerCase(),policyId:pidA,inputs:base}).reason,'one-shot-per-policy');
+assert.ok(m.reveal(rB.id,B.toLowerCase()).ok,'checksum casing still reveals for owner');
 console.log('OK blindcredit-mock');

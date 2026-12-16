@@ -56,3 +56,13 @@
 21-25 边缘：零收入/零申请拒、超MAX拒不clamp、贷方自申请拒、policy冻结、one-shot。
 26-30 推仓：README状态如实（未部署明说）、.gitignore、仓名查重无同名、推仓回查、workshop止损线保留。
 结论：设计+mock+demo本地层改无可改；整件未完美，卡12-22 workshop SDK、HackQuest报名/KYC/cUSDT收款核实、X批准、视频旁白。
+
+## 组D续检D3（2026-12-16 20:01 CST轮，30遍下限续检至连续10遍零发现）
+探针先行实证真缺陷后实改：
+- mock evaluate(null) 抛 TypeError 崩前端。已修空安全返回 invalid-input。
+- EVM 地址大小写：0xABC…/0xabc… 同址不同大小写绕过 one-shot 与贷方自申请（探针实证两次放行）。已修 40位hex地址规范化小写（applicant/lender/caller 全覆盖）+回归断言。
+- createPolicy 存无效 policy（null 也存）延后才爆。已修创建时校验、无效返回-1不落存；policy 只存规范字段防外部对象污染。
+- 前端 demo 每点一次换 borrower-N 假绕 one-shot，与页面探针防护宣称矛盾。已修固定 borrower-demo、二次申请明示 one-shot、加 Reset demo、空/负金额前端拦截、step=0.01。
+- 回归：mock 单测 exit 0（含新增大小写/空输入/无效policy断言）。
+随后连续10遍零发现：1 mock套件 2 秘密扫描 3 mock/合约常量与公式一致 4 evaluate 5000例模糊（tier界/approved等价/收入单调） 5 publicView无明文数字与tier 6 前端接线+NOT FHE明标 7 截止2027-01-16 07:59 CST一致 8 X草稿标签齐+中文对照 9 无已部署冒充（TODO/未部署明示） 10 git diff --check。10/10 CLEAN。
+结论：设计+mock+demo本地层完美改无可改；整件未完美。外部卡：2026-12-22 18:00 CST workshop核SDK/config/relayer、HackQuest报名+地区/KYC/cUSDT收款原文、X thread号主批准、视频旁白、BSC testnet部署闭环。未报名/未部署/未花钱/未发帖。
