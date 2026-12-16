@@ -1,6 +1,7 @@
 # BlindCredit X Thread 草稿（未批不发，英文附中文对照）
 
 状态：草稿。确切文本须号主批准后才发；demo/仓链接为占位，提交前替换真实链接。
+⚠️ 第 2 条为现在时（"computes on ciphertext"）：BSC testnet 未部署前禁止按此版发布，须部署实测后或改将来时再报批。
 官方鼓励 tag @zama @BNBCHAIN + #ZamaDeveloperProgram。
 
 ---

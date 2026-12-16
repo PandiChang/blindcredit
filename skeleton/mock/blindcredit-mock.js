@@ -11,62 +11,104 @@
 export const MAX_CENTS = 1_000_000_000_000;
 export const MAX_DTI_BPS = 10000, MAX_COVERAGE_BPS = 50000;
 const isAmt = v => Number.isSafeInteger(v) && v >= 0 && v <= MAX_CENTS;
+const isBps = (v, cap) => Number.isSafeInteger(v) && v >= 0 && v <= cap;
+// Snapshot each field exactly once, then validate the snapshot. Reading a
+// caller object repeatedly would let a getter pass validation with one
+// value and compute/store another (TOCTOU); a throwing getter/Proxy must
+// fail closed, never crash the caller.
+function snapshotInputs(inputs) {
+  try {
+    if (!inputs || typeof inputs !== 'object') return null;
+    const s = { incomeCents: inputs.incomeCents, debtCents: inputs.debtCents,
+      collateralCents: inputs.collateralCents, requestedCents: inputs.requestedCents };
+    return Object.values(s).every(isAmt) ? Object.freeze(s) : null;
+  } catch { return null; }
+}
+function snapshotPolicy(policy) {
+  try {
+    if (!policy || typeof policy !== 'object') return null;
+    const s = { minIncomeCents: policy.minIncomeCents, maxDtiBps: policy.maxDtiBps,
+      minCoverageBps: policy.minCoverageBps };
+    return isAmt(s.minIncomeCents) && isBps(s.maxDtiBps, MAX_DTI_BPS)
+      && isBps(s.minCoverageBps, MAX_COVERAGE_BPS) ? Object.freeze(s) : null;
+  } catch { return null; }
+}
 export function evaluate(inputs, policy) {
-  const { incomeCents, debtCents, collateralCents, requestedCents } = inputs ?? {};
-  if (![incomeCents, debtCents, collateralCents, requestedCents].every(isAmt))
-    return { ok: false, reason: 'invalid-input' }; // mock: reject; contract: encrypted range AND
-  if (!policy || !isAmt(policy.minIncomeCents)
-      || !Number.isSafeInteger(policy.maxDtiBps) || policy.maxDtiBps < 0 || policy.maxDtiBps > MAX_DTI_BPS
-      || !Number.isSafeInteger(policy.minCoverageBps) || policy.minCoverageBps < 0 || policy.minCoverageBps > MAX_COVERAGE_BPS)
-    return { ok: false, reason: 'invalid-policy' };
+  const inp = snapshotInputs(inputs);
+  if (!inp) return Object.freeze({ ok: false, reason: 'invalid-input' });
+  const pol = snapshotPolicy(policy);
+  if (!pol) return Object.freeze({ ok: false, reason: 'invalid-policy' });
   const B = BigInt;
-  const approved = incomeCents > 0 && requestedCents > 0
-    && incomeCents >= policy.minIncomeCents
-    && B(debtCents) * 10000n <= B(incomeCents) * B(policy.maxDtiBps)
-    && B(collateralCents) * 10000n >= B(requestedCents) * B(policy.minCoverageBps);
+  const approved = inp.incomeCents > 0 && inp.requestedCents > 0
+    && inp.incomeCents >= pol.minIncomeCents
+    && B(inp.debtCents) * 10000n <= B(inp.incomeCents) * B(pol.maxDtiBps)
+    && B(inp.collateralCents) * 10000n >= B(inp.requestedCents) * B(pol.minCoverageBps);
   const tier = !approved ? 0
-    : requestedCents <= incomeCents ? 3
-    : B(requestedCents) <= B(incomeCents) * 3n ? 2 : 1;
-  return { ok: true, approved, tier };
+    : inp.requestedCents <= inp.incomeCents ? 3
+    : B(inp.requestedCents) <= B(inp.incomeCents) * 3n ? 2 : 1;
+  return Object.freeze({ ok: true, approved, tier });
 }
 // Frozen policies + one-shot-per-address (probe defence, DESIGN #5) + ACL.
-// EVM addresses are case-insensitive: 0xABC and 0xabc are one address.
-// Without normalising, checksum casing bypassed one-shot + self-dealing.
-const normAddr = a => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a.trim()) ? a.trim().toLowerCase() : a;
+// Identity: strings only, trimmed, non-empty. EVM addresses are
+// case-insensitive (0xABC == 0xabc); without normalising, checksum casing
+// or stray whitespace bypassed one-shot + self-dealing. Non-address demo
+// ids stay case-sensitive. Anything else is not an identity.
+const normId = a => {
+  if (typeof a !== 'string') return null;
+  const t = a.trim();
+  if (!t) return null;
+  return /^0x[0-9a-fA-F]{40}$/.test(t) ? t.toLowerCase() : t;
+};
+const isId = id => Number.isSafeInteger(id) && id >= 0;
 export class BlindCreditMock {
-  constructor() { this.policies = []; this.apps = []; this.applied = new Set(); }
+  // Private state: callers cannot reach in to rewrite a frozen policy,
+  // forge a tier, or clear the one-shot set (all possible when these were
+  // plain public arrays). Stored records are frozen canonical copies.
+  #policies = []; #apps = []; #applied = new Set();
+  constructor() { Object.freeze(this); }
   createPolicy(lender, policy) { // frozen at creation; a new policy is a new id
-    if (!lender || !policy || !isAmt(policy.minIncomeCents)
-        || !Number.isSafeInteger(policy.maxDtiBps) || policy.maxDtiBps < 0 || policy.maxDtiBps > MAX_DTI_BPS
-        || !Number.isSafeInteger(policy.minCoverageBps) || policy.minCoverageBps < 0 || policy.minCoverageBps > MAX_COVERAGE_BPS)
-      return -1; // invalid policy is never stored (was: stored, failed later)
-    this.policies.push({ lender: normAddr(lender), minIncomeCents: policy.minIncomeCents,
-      maxDtiBps: policy.maxDtiBps, minCoverageBps: policy.minCoverageBps, frozen: true });
-    return this.policies.length - 1;
+    const who = normId(lender), pol = snapshotPolicy(policy);
+    if (!who || !pol) return -1; // invalid policy is never stored
+    this.#policies.push(Object.freeze({ lender: who, ...pol, frozen: true }));
+    return this.#policies.length - 1;
   }
-  apply({ applicant, policyId, inputs, now = Date.now() }) {
-    const policy = Number.isSafeInteger(policyId) ? this.policies[policyId] : undefined;
-    if (!policy) return { ok: false, reason: 'no-policy' };
-    applicant = normAddr(applicant);
-    if (!applicant || applicant === policy.lender) return { ok: false, reason: 'self-dealing' };
+  apply(args) {
+    if (!args || typeof args !== 'object') return Object.freeze({ ok: false, reason: 'invalid-input' });
+    let applicant, policyId, inputs, now;
+    try { ({ applicant, policyId, inputs, now = Date.now() } = args); }
+    catch { return Object.freeze({ ok: false, reason: 'invalid-input' }); }
+    const policy = isId(policyId) ? this.#policies[policyId] : undefined;
+    if (!policy) return Object.freeze({ ok: false, reason: 'no-policy' });
+    applicant = normId(applicant);
+    if (!applicant) return Object.freeze({ ok: false, reason: 'invalid-applicant' });
+    if (applicant === policy.lender) return Object.freeze({ ok: false, reason: 'self-dealing' });
     const key = policyId + '\u0000' + applicant;
-    if (this.applied.has(key)) return { ok: false, reason: 'one-shot-per-policy' };
-    const result = evaluate(inputs, policy);
+    if (this.#applied.has(key)) return Object.freeze({ ok: false, reason: 'one-shot-per-policy' });
+    const inp = snapshotInputs(inputs);
+    if (!inp) return Object.freeze({ ok: false, reason: 'invalid-input' });
+    const result = evaluate(inp, policy);
     if (!result.ok) return result;
-    this.applied.add(key);
-    const id = this.apps.length;
-    // Plaintext lives ONLY in this mock vault; publicView() mirrors the
-    // contract event/storage surface and must never contain it (tested).
-    this.apps.push({ id, applicant, lender: policy.lender, policyId, inputs, result, createdAt: now });
-    return { ok: true, id };
+    this.#applied.add(key);
+    const id = this.#apps.length;
+    // Plaintext lives ONLY in this mock vault (canonical frozen copy, extra
+    // caller fields dropped); publicView() mirrors the contract
+    // event/storage surface and must never contain it (tested).
+    this.#apps.push(Object.freeze({ id, applicant, lender: policy.lender, policyId,
+      inputs: inp, result, createdAt: Number.isFinite(now) ? now : Date.now() }));
+    return Object.freeze({ ok: true, id });
   }
   publicView(id) {
-    const a = this.apps[id]; if (!a) return null;
-    return { id: a.id, applicant: a.applicant, lender: a.lender, policyId: a.policyId, decided: true, createdAt: a.createdAt };
+    const a = isId(id) ? this.#apps[id] : undefined;
+    if (!a) return null;
+    return Object.freeze({ id: a.id, applicant: a.applicant, lender: a.lender,
+      policyId: a.policyId, decided: true, createdAt: a.createdAt });
   }
   reveal(id, caller) { // ACL: applicant + lender only, tier only, no reason codes
-    const a = this.apps[id]; if (!a) return { ok: false, reason: 'not-found' };
-    if (normAddr(caller) !== a.applicant && normAddr(caller) !== a.lender) return { ok: false, reason: 'acl-denied' };
-    return { ok: true, tier: a.result.tier };
+    const a = isId(id) ? this.#apps[id] : undefined;
+    if (!a) return Object.freeze({ ok: false, reason: 'not-found' });
+    const who = normId(caller);
+    if (!who || (who !== a.applicant && who !== a.lender))
+      return Object.freeze({ ok: false, reason: 'acl-denied' });
+    return Object.freeze({ ok: true, tier: a.result.tier });
   }
 }

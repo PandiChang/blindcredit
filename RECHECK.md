@@ -66,3 +66,17 @@
 - 回归：mock 单测 exit 0（含新增大小写/空输入/无效policy断言）。
 随后连续10遍零发现：1 mock套件 2 秘密扫描 3 mock/合约常量与公式一致 4 evaluate 5000例模糊（tier界/approved等价/收入单调） 5 publicView无明文数字与tier 6 前端接线+NOT FHE明标 7 截止2027-01-16 07:59 CST一致 8 X草稿标签齐+中文对照 9 无已部署冒充（TODO/未部署明示） 10 git diff --check。10/10 CLEAN。
 结论：设计+mock+demo本地层完美改无可改；整件未完美。外部卡：2026-12-22 18:00 CST workshop核SDK/config/relayer、HackQuest报名+地区/KYC/cUSDT收款原文、X thread号主批准、视频旁白、BSC testnet部署闭环。未报名/未部署/未花钱/未发帖。
+
+## 2026-12-16 晚续检（mock 校验/冻结/null 守卫专项，至连续零发现）
+探针先行实证真缺陷后实改：
+- `apply(null)` 抛 TypeError；`reveal('length',undefined)` 抛错、`publicView('length')` 返回 undefined 字段假记录（数组属性穿越）。已修：apply 参数守卫、id 须 safe-integer≥0。
+- 身份规范化不全：`alice `（尾空格）绕过 one-shot；非字符串/空白身份可入场。已修 normId：字符串+trim+非空，EVM 地址小写，非地址 id 保大小写；无效身份 `invalid-applicant`，无效 lender 建 policy 返回 -1。
+- 防篡改缺失：`policies/apps/applied` 为公开可变字段，外部可改冻结 policy、伪造 tier=99、清空 one-shot 集合（探针实证）。已修：私有字段 `#policies/#apps/#applied`、实例 Object.freeze、存储记录/inputs 快照/result/publicView/reveal/evaluate 返回值全冻结。
+- getter TOCTOU：policy/inputs 字段被多次读取，校验值与计算/存储值可不一致；抛错 getter 崩调用方。已修：单次快照后校验快照，异常 fail-closed（invalid-input/invalid-policy）。
+- inputs 原引用存入且额外字段（如 secretNote）一并入 vault。已修：只存四字段规范冻结副本，事后改调用方对象无影响；`now` 非有限数回退 Date.now()。
+- 前端：Reset 不清输入框明文；`1e999` 类非有限金额未拦截。已修：Reset 清四输入，apply 前 Number.isFinite 守卫。
+- 合约：public 数组无 length、前端 user-decrypt 无 tier handle 入口（原 TODO）。已加 policyCount/applicationCount/getTierHandle view（句柄本身非秘密，ACL 决定可解密者）。
+- 文档不一致：DESIGN ACL 描述（输入授 allowThis、中间量只 allowThis）与合约实际（借款人输入只授本人不落存储、中间量不授任何人）不符，已改文档对齐更最小化的合约；前端 README「未建造」过期已更正（mock demo 已建、testnet 前端待 workshop）；X 草稿第 2 条现在时表述加「未部署禁按此版发布」注。
+- 回归：mock 单测 exit 0（新增 null/id 穿越/尾空格/防篡改/getter TOCTOU/抛错 getter/额外字段/now 断言）。
+随后连续 13 轮换角度零发现：R1 20000 例模糊 vs 独立 oracle 全等；R2 MAX 边界精确+11 类坏类型全拒；R3 身份/ACL 矩阵（大小写/空格/类型穿越）；R4 publicView 500 例泄漏模糊无明文/tier；R5 前端接线 id 全对、无外部引用、无 storage/innerHTML；R6 Judge 示例实跑 tier2+第三方 ACL 拒；R7 mock/合约常量公式一致、allow 清单逐行核；R8 秘密/个人信息扫描零命中；R9 篡改尝试（换数组/改 publicView）全无效；R10 收入/负债单调性；R11 奖金/截止口径一致、无冒充已部署；R12 合约静态不变量（无 owner/升级、事件无 tier）；R13 前端 JS 语法+import 路径。13/13 CLEAN，超连续 3 轮门槛停检。
+结论：设计+mock+demo 本地层完美改无可改；整件未完美。外部卡：2026-12-22 18:00 CST workshop 核 SDK/config/relayer、HackQuest 报名+地区/KYC/cUSDT 收款原文、X thread 号主批准、视频中文旁白、BSC testnet 部署闭环。未报名/未部署/未花钱/未发帖。

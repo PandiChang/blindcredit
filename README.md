@@ -37,7 +37,7 @@ decryptable, and only by the two parties (ACL).
 | `skeleton/contracts/BlindCredit.sol` | Contract skeleton (SDK wiring pending workshop) |
 | `skeleton/mock/` | Runnable mock of the exact decision logic + tests (not FHE) |
 | `skeleton/frontend/index.html` | Judge-mode demo page running the mock |
-| `RECHECK.md` | 30-pass review record |
+| `RECHECK.md` | Review record (30-pass floor, continued to consecutive zero-findings) |
 | `X-DRAFT.md` | X thread draft (unpublished) |
 
 ## Try the mock

@@ -127,5 +127,14 @@ contract BlindCredit /* is ZamaBNBConfig */ {
         emit ApplicationDecided(applicationId, policyId);
     }
     // TODO: attestor 接口（核验方签名绑定 borrower+expiry+nonce）— MVP 只留接口说明
-    // TODO: getTierHandle(applicationId) view 供前端 user-decrypt
+
+    // Public-array getters expose no length, and the frontend needs the
+    // tier handle to user-decrypt; the handle itself is not secret (the
+    // ACL above decides who can decrypt it), so plain views are safe.
+    function policyCount() external view returns (uint256) { return policies.length; }
+    function applicationCount() external view returns (uint256) { return applications.length; }
+    function getTierHandle(uint256 applicationId) external view returns (euint64) {
+        require(applicationId < applications.length, "no application");
+        return applications[applicationId].tier;
+    }
 }

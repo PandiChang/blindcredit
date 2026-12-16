@@ -1,6 +1,6 @@
 # BlindCredit 盲审授信 — BNB Privacy Hackathon Zama 赛道设计稿 v2（2026-12-16，30 遍复检后）
 
-状态：号主已批准做（2026-12-15 晚深扫）；本稿备料+骨架，未报名、未注册、未花钱、未发帖。X thread 草稿见 X-DRAFT.md（英文附中文，未批不发）。复检记录见 RECHECK.md（30 遍）。
+状态：号主已批准做（2026-12-15 晚深扫）；本稿备料+骨架，未报名、未注册、未花钱、未发帖。X thread 草稿见 X-DRAFT.md（英文附中文，未批不发）。复检记录见 RECHECK.md（30 遍下限，续检至连续零发现）。
 
 ## 赛道口径（2026-12-16 实查 Zama 官方 Season 6 页）
 - 奖金：Zama 赛道 10,000 cUSDT ≈ $10,000 USD，最多 5 名：3,500 / 2,500 / 2,000 / 1,000 / 1,000 cUSDT（官方注明可按质量调整）。
@@ -31,7 +31,7 @@
 | 额度档（上限档 1/2/3，不露精确额度） | ✅ 解密 | ✅ 解密 | ❌ | FHE.select 分档 |
 | 钱包地址、申请时间、交易哈希 | ✅ | ✅ | ✅ 公开（元数据不保密；同地址多申请可关联，建议新地址） | — |
 
-设计要点：① 客户端加密，明文不出设备，前端禁 analytics/第三方脚本/localStorage 存明文，提交后清状态；② 合约只做密文乘法+比较，**无除法**：DTI 用 debt×10000 ≤ income×maxDtiBps，抵押覆盖用 collateral×10000 ≥ requested×minCoverageBps；金额以分计、上限 10^12 分防 euint64 乘法溢出，超限并入拒绝条件（不静默 clamp）；③ ACL 最小化：输入句柄只授提交者本人+合约（allowThis），**绝不授对方**（授权不可撤销）；中间量只 allowThis；结果只授双方；永不 makePubliclyDecryptable；④ 合约 immutable、无 owner 解密权、无升级代理；⑤ 诚实边界：元数据公开、非匿名；档位泄漏预算 ≤2 bit 量级，明写不假装零泄漏。
+设计要点：① 客户端加密，明文不出设备，前端禁 analytics/第三方脚本/localStorage 存明文，提交后清状态；② 合约只做密文乘法+比较，**无除法**：DTI 用 debt×10000 ≤ income×maxDtiBps，抵押覆盖用 collateral×10000 ≥ requested×minCoverageBps；金额以分计、上限 10^12 分防 euint64 乘法溢出，超限并入拒绝条件（不静默 clamp）；③ ACL 最小化：policy 门槛句柄授贷方本人+allowThis（跨 tx 复用必需）；借款人输入句柄只授借款人本人、不落存储、无 allowThis（同 tx 用完即弃）；中间量同 tx 计算、不授任何人；**绝不授对方**（授权不可撤销）；结果只授双方；永不 makePubliclyDecryptable；④ 合约 immutable、无 owner 解密权、无升级代理；⑤ 诚实边界：元数据公开、非匿名；档位泄漏预算 ≤2 bit 量级，明写不假装零泄漏。
 
 ## 探针防护（复检 #5，最严重项）
 结果位本身是 oracle：反复改门槛/收入二分试探可逼出对方数字。防护：policy 创建即冻结（门槛密文+版本不可变，贷方本人也不能改）、每地址每 policy 限 1 次申请、只出聚合结果不给逐项原因码、档位粗粒度。残余风险：多钱包 Sybil 探针无法根除，文档诚实标注，生产版需身份/质押层（本 demo 不做）。

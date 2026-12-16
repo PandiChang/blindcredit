@@ -1,6 +1,7 @@
-# BlindCredit 前端骨架说明（备料，未建造）
+# BlindCredit 前端说明（mock demo 已建造；BSC testnet 前端待 workshop）
 
-页面：借款人 / 贷方 / 公开验证 / Judge Mode（见 DESIGN.md）。
+现状：index.html 为 Judge Mode mock demo（本地决策逻辑、明标 not FHE、无钱包）。
+目标页面：借款人 / 贷方 / 公开验证 / Judge Mode（见 DESIGN.md）。
 流程：连接钱包（BSC testnet）→ 本地加密（Zama SDK，包名待 workshop 核）→
 提交 → EIP-712 签名 user-decrypt 结果。
 

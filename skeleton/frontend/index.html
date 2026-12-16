@@ -37,9 +37,10 @@ let appId = null; // one fixed demo borrower: rotating ids would fake-bypass one
 $('judge').onclick = () => { $('income').value=4000; $('debt').value=600; $('collateral').value=8000; $('requested').value=6000; };
 $('reset').onclick = () => { bc = new BlindCreditMock();
   policyId = bc.createPolicy('lender-demo', { minIncomeCents: 250000, maxDtiBps: 3600, minCoverageBps: 12000 });
-  appId = null; $('public').textContent = '—'; $('result').textContent = '—'; $('thirdOut').textContent = ''; };
+  appId = null; $('public').textContent = '—'; $('result').textContent = '—'; $('thirdOut').textContent = '';
+  ['income','debt','collateral','requested'].forEach(id => $(id).value = ''); }; // clear plaintext too
 $('apply').onclick = () => {
-  if (['income','debt','collateral','requested'].some(id => $(id).value.trim() === '' || Number($(id).value) < 0)) {
+  if (['income','debt','collateral','requested'].some(id => $(id).value.trim() === '' || !Number.isFinite(Number($(id).value)) || Number($(id).value) < 0)) {
     $('result').textContent = 'Fill all four amounts (USD, 0 or more) first.'; return; }
   const r = bc.apply({ applicant: 'borrower-demo', policyId, inputs: {
     incomeCents: cents('income'), debtCents: cents('debt'),

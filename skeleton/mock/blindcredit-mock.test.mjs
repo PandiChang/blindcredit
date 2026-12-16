@@ -38,4 +38,31 @@ assert.equal(m.apply({applicant:A.toLowerCase(),policyId:pidA,inputs:base}).reas
 const rB=m.apply({applicant:B,policyId:pidA,inputs:base}); assert.ok(rB.ok);
 assert.equal(m.apply({applicant:B.toLowerCase(),policyId:pidA,inputs:base}).reason,'one-shot-per-policy');
 assert.ok(m.reveal(rB.id,B.toLowerCase()).ok,'checksum casing still reveals for owner');
+// Continuation regressions: null guards, identity normalisation, tamper-proofing.
+assert.equal(m.apply(null).reason, 'invalid-input');
+assert.equal(m.apply().reason, 'invalid-input');
+assert.equal(m.reveal('length', undefined).reason, 'not-found');
+assert.equal(m.publicView('length'), null);
+assert.equal(m.publicView(-1), null); assert.equal(m.reveal(0.5, 'alice').reason, 'not-found');
+assert.equal(m.apply({ applicant: 'alice ', policyId: pid, inputs: base }).reason, 'one-shot-per-policy');
+assert.equal(m.apply({ applicant: '  ', policyId: pid, inputs: base }).reason, 'invalid-applicant');
+assert.equal(m.apply({ applicant: 42, policyId: pid, inputs: base }).reason, 'invalid-applicant');
+assert.equal(m.createPolicy('  ', policy), -1);
+assert.equal(m.policies, undefined); assert.equal(m.apps, undefined); assert.equal(m.applied, undefined);
+assert.ok(Object.isFrozen(m)); assert.ok(Object.isFrozen(m.publicView(r.id)));
+assert.ok(Object.isFrozen(evaluate(base, policy)));
+// Getter TOCTOU: validation must see the same values that compute/store.
+let reads = 0;
+const evil = { minIncomeCents: 0, get maxDtiBps() { return ++reads <= 3 ? 0 : 999999; }, minCoverageBps: 0 };
+assert.equal(evaluate({ ...base, debtCents: 300000 }, evil).tier, 0, 'getter cannot swap bps after validation');
+const throwing = { get incomeCents() { throw new Error('boom'); } };
+assert.equal(evaluate(throwing, policy).reason, 'invalid-input');
+assert.equal(evaluate(base, { get minIncomeCents() { throw new Error('boom'); } }).reason, 'invalid-policy');
+// Extra caller fields are dropped, not vaulted; mutating caller input is inert.
+const m2 = new BlindCreditMock(); const p2 = m2.createPolicy('lender', policy);
+const mutable = { ...base, secretNote: 'x' };
+const r2 = m2.apply({ applicant: 'bob', policyId: p2, inputs: mutable, now: 'not-a-time' });
+mutable.incomeCents = 1;
+assert.ok(r2.ok && m2.reveal(r2.id, 'bob').tier === 3);
+assert.ok(Number.isFinite(m2.publicView(r2.id).createdAt));
 console.log('OK blindcredit-mock');
