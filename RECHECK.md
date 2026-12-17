@@ -80,3 +80,8 @@
 - 回归：mock 单测 exit 0（新增 null/id 穿越/尾空格/防篡改/getter TOCTOU/抛错 getter/额外字段/now 断言）。
 随后连续 13 轮换角度零发现：R1 20000 例模糊 vs 独立 oracle 全等；R2 MAX 边界精确+11 类坏类型全拒；R3 身份/ACL 矩阵（大小写/空格/类型穿越）；R4 publicView 500 例泄漏模糊无明文/tier；R5 前端接线 id 全对、无外部引用、无 storage/innerHTML；R6 Judge 示例实跑 tier2+第三方 ACL 拒；R7 mock/合约常量公式一致、allow 清单逐行核；R8 秘密/个人信息扫描零命中；R9 篡改尝试（换数组/改 publicView）全无效；R10 收入/负债单调性；R11 奖金/截止口径一致、无冒充已部署；R12 合约静态不变量（无 owner/升级、事件无 tier）；R13 前端 JS 语法+import 路径。13/13 CLEAN，超连续 3 轮门槛停检。
 结论：设计+mock+demo 本地层完美改无可改；整件未完美。外部卡：2026-12-22 18:00 CST workshop 核 SDK/config/relayer、HackQuest 报名+地区/KYC/cUSDT 收款原文、X thread 号主批准、视频中文旁白、BSC testnet 部署闭环。未报名/未部署/未花钱/未发帖。
+
+## 批次C审计（2026-12-17）
+- 实跑 mock 测试 exit 0；新鲜探针：evaluate 20000 例随机模糊零异常、null/NaN/Infinity/负数全 invalid-input 不崩；mock/合约 MAX_CENTS=10^12 一致；秘密扫描零命中；git 工作树干净。
+- 本地无新缺陷、无改动。累计复检保守重计数：30+30+10+13=83 遍 + 本审计 3 轮零改动（见 PERFECT-AUDIT-20261217.md）。
+- 整件未完美：卡 12-22 workshop SDK、HackQuest 报名/KYC/cUSDT、X 批准、视频旁白、testnet 部署。未提交/未发帖/未花钱。
