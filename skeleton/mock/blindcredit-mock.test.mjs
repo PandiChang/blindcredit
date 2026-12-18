@@ -65,4 +65,9 @@ const r2 = m2.apply({ applicant: 'bob', policyId: p2, inputs: mutable, now: 'not
 mutable.incomeCents = 1;
 assert.ok(r2.ok && m2.reveal(r2.id, 'bob').tier === 3);
 assert.ok(Number.isFinite(m2.publicView(r2.id).createdAt));
+// Zero-width chars must not mint a fresh identity (2026-12-18 probe).
+assert.equal(m.apply({ applicant: 'alice\u200b', policyId: pid, inputs: base }).reason, 'one-shot-per-policy');
+assert.equal(m.apply({ applicant: 'al\u200bice', policyId: pid, inputs: base }).reason, 'one-shot-per-policy');
+assert.equal(m.apply({ applicant: 'lender1\ufeff', policyId: pid, inputs: base }).reason, 'self-dealing');
+assert.equal(m.apply({ applicant: '\u200b', policyId: pid, inputs: base }).reason, 'invalid-applicant');
 console.log('OK blindcredit-mock');

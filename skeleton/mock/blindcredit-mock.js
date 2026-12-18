@@ -55,7 +55,9 @@ export function evaluate(inputs, policy) {
 // ids stay case-sensitive. Anything else is not an identity.
 const normId = a => {
   if (typeof a !== 'string') return null;
-  const t = a.trim();
+  // Strip zero-width chars anywhere: 'alice\u200b' / 'al\u200bice' must not
+  // mint a fresh identity past one-shot or self-dealing (probe 2026-12-18).
+  const t = a.replace(/[\u200b-\u200d\ufeff]/g, '').trim();
   if (!t) return null;
   return /^0x[0-9a-fA-F]{40}$/.test(t) ? t.toLowerCase() : t;
 };

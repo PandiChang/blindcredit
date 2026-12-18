@@ -85,3 +85,8 @@
 - 实跑 mock 测试 exit 0；新鲜探针：evaluate 20000 例随机模糊零异常、null/NaN/Infinity/负数全 invalid-input 不崩；mock/合约 MAX_CENTS=10^12 一致；秘密扫描零命中；git 工作树干净。
 - 本地无新缺陷、无改动。累计复检保守重计数：30+30+10+13=83 遍 + 本审计 3 轮零改动（见 PERFECT-AUDIT-20261217.md）。
 - 整件未完美：卡 12-22 workshop SDK、HackQuest 报名/KYC/cUSDT、X 批准、视频旁白、testnet 部署。未提交/未发帖/未花钱。
+
+## 完美审计（2026-12-18）
+- 探针抓真缺陷：零宽字符（U+200B/U+FEFF）拼进 demo 身份可绕过 one-shot 与贷方自申请（`alice\u200b`、`lender\u200b` 均放行实证）。已修 normId 全局剥除零宽字符后 trim，回归断言 4 条入 mock 测试，exit 0。
+- 修复后连续 3 轮零改动：R1 evaluate 20000 例模糊 vs 独立 oracle 全等；R2 文档/占位诚实性（未部署明示、无冒充）；R3 前端 id 接线全对、零外部引用/零 storage、git diff --check 干净。秘密扫描零命中（仅注释词）。
+- 累计复检保守 ≥86 遍 + 本轮。整件未完美、不可交：卡 12-22 workshop SDK/config、HackQuest 报名/KYC/cUSDT 收款原文、X thread 号主批准、视频旁白、BSC testnet 部署闭环。未报名/未部署/未发帖/未花钱。
